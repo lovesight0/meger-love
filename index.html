@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#eef6ff" />
+<title>合成自己 · 头像合成大作战</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html, body { height: 100%; }
+  body {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+    touch-action: none;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  #gameCanvas { display: block; touch-action: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  input[type="range"] { touch-action: auto; }
+</style>
+</head>
+<body class="h-[100dvh] overflow-hidden bg-gradient-to-b from-[#eaf4ff] via-[#f3eeff] to-[#fff1f7] text-slate-800">
+
+<div class="mx-auto flex h-full w-full max-w-[430px] flex-col px-3 pt-2 pb-2">
+
+  <!-- ============ 顶部 ============ -->
+  <header class="shrink-0">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <span class="text-[17px] font-black tracking-tight text-slate-800">合成自己</span>
+        <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-violet-500 shadow-sm">头像合成大作战</span>
+      </div>
+      <button id="restartBtnTop"
+        class="rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 shadow-sm ring-1 ring-slate-200/70 transition active:scale-95">
+        重新开始
+      </button>
+    </div>
+
+    <div class="mt-2 flex items-stretch gap-2">
+      <div class="flex-1 rounded-2xl bg-white/85 px-3 py-2 shadow-sm ring-1 ring-white">
+        <div class="text-[10px] font-bold text-slate-400">当前分数</div>
+        <div id="scoreText" class="mt-0.5 text-[26px] font-black leading-none text-slate-800 tabular-nums">0</div>
+      </div>
+      <div class="flex w-[86px] flex-col justify-center rounded-2xl bg-white/85 px-3 py-2 text-right shadow-sm ring-1 ring-white">
+        <div class="text-[10px] font-bold text-slate-400">最高分</div>
+        <div id="bestText" class="mt-0.5 text-[18px] font-black leading-none text-amber-500 tabular-nums">0</div>
+      </div>
+      <div class="flex w-[72px] flex-col items-center justify-center rounded-2xl bg-white/85 px-1 py-1 shadow-sm ring-1 ring-white">
+        <div class="text-[10px] font-bold text-slate-400">下一个</div>
+        <canvas id="nextCanvas" width="128" height="128" class="mt-0.5 h-[34px] w-[34px]"></canvas>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ 画布区 ============ -->
+  <main id="gameWrap" class="relative mt-2 flex min-h-0 flex-1 items-center justify-center">
+    <canvas id="gameCanvas" class="rounded-3xl shadow-[0_10px_30px_-8px_rgba(90,110,180,0.45)] ring-1 ring-white/70"></canvas>
+
+    <!-- 结算浮层 -->
+    <div id="overlay"
+      style="display:none"
+      class="absolute inset-0 flex-col items-center justify-center rounded-3xl bg-white/78 backdrop-blur-[3px]">
+      <div class="text-5xl">😵‍💫</div>
+      <div class="mt-2 text-lg font-black text-slate-800">堆到顶啦！</div>
+      <div class="mt-1 text-[13px] text-slate-500">本局得分
+        <span id="finalScore" class="font-black text-slate-800 tabular-nums">0</span>
+      </div>
+      <div class="mt-0.5 text-[12px] text-slate-400">历史最高
+        <span id="finalBest" class="font-black text-amber-500 tabular-nums">0</span>
+      </div>
+      <button id="restartBtn"
+        class="mt-4 rounded-full bg-gradient-to-r from-sky-400 to-violet-500 px-8 py-3 text-sm font-black text-white shadow-lg shadow-violet-300/50 transition active:scale-95">
+        再来一局
+      </button>
+      <div class="mt-2 text-[10px] text-slate-400">长按不松手可以瞄准哦</div>
+    </div>
+  </main>
+
+  <!-- ============ 底部 ============ -->
+  <footer class="shrink-0 pt-2">
+
+    <!-- 高级功能（锁住预览） -->
+    <div class="grid grid-cols-5 gap-1.5">
+      <button class="lockBtn flex flex-col items-center gap-0.5 rounded-xl bg-white/85 py-1.5 shadow-sm ring-1 ring-white transition active:scale-95"
+        data-name="高级头像皮肤 / 发光边框">
+        <span class="text-[15px] leading-none">✨</span>
+        <span class="text-[10px] font-bold text-slate-500">皮肤</span>
+      </button>
+      <button class="lockBtn flex flex-col items-center gap-0.5 rounded-xl bg-white/85 py-1.5 shadow-sm ring-1 ring-white transition active:scale-95"
+        data-name="清屏 / 换位 / 防爆道具">
+        <span class="text-[15px] leading-none">🧰</span>
+        <span class="text-[10px] font-bold text-slate-500">道具</span>
+      </button>
+      <button class="lockBtn flex flex-col items-center gap-0.5 rounded-xl bg-white/85 py-1.5 shadow-sm ring-1 ring-white transition active:scale-95"
+        data-name="无限模式 / 双人挑战">
+        <span class="text-[15px] leading-none">♾️</span>
+        <span class="text-[10px] font-bold text-slate-500">模式</span>
+      </button>
+      <button class="lockBtn flex flex-col items-center gap-0.5 rounded-xl bg-white/85 py-1.5 shadow-sm ring-1 ring-white transition active:scale-95"
+        data-name="无水印高清分享卡">
+        <span class="text-[15px] leading-none">🖼️</span>
+        <span class="text-[10px] font-bold text-slate-500">分享卡</span>
+      </button>
+      <button class="lockBtn flex flex-col items-center gap-0.5 rounded-xl bg-white/85 py-1.5 shadow-sm ring-1 ring-white transition active:scale-95"
+        data-name="本地排行榜 / 挑战码">
+        <span class="text-[15px] leading-none">🏆</span>
+        <span class="text-[10px] font-bold text-slate-500">排行榜</span>
+      </button>
+    </div>
+
+    <!-- 上传头像 + 换头模式 -->
+    <div class="mt-2 flex items-center gap-2">
+      <label id="uploadLabel"
+        class="flex-1 cursor-pointer rounded-xl bg-gradient-to-r from-sky-400 to-violet-500 px-3 py-2 text-center text-[12px] font-black text-white shadow-md shadow-violet-300/40 transition active:scale-[0.98]">
+        上传照片（可多选）
+        <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+      </label>
+      <button id="headModeBtn"
+        class="w-[78px] rounded-xl bg-white px-1 py-2 text-[11px] font-bold text-slate-500 shadow-sm ring-1 ring-slate-200/70 transition active:scale-95">
+        换头：关
+      </button>
+      <button id="clearUploads"
+        class="w-[56px] rounded-xl bg-white px-1 py-2 text-[11px] font-bold text-slate-500 shadow-sm ring-1 ring-slate-200/70 transition active:scale-95">
+        清除
+      </button>
+    </div>
+
+    <!-- 已上传头像池 -->
+    <div id="poolRow" class="mt-1.5 hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+    <!-- 上传背景 + 透明度 -->
+    <div class="mt-2 flex items-center gap-2">
+      <label
+        class="flex-1 cursor-pointer rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 px-3 py-2 text-center text-[12px] font-black text-white shadow-md shadow-teal-300/40 transition active:scale-[0.98]">
+        上传背景图
+        <input id="bgInput" type="file" accept="image/*" class="hidden" />
+      </label>
+      <div class="flex items-center gap-1.5 rounded-xl bg-white px-2 py-1.5 shadow-sm ring-1 ring-slate-200/70">
+        <span class="text-[10px] font-bold text-slate-400">透明</span>
+        <input id="bgAlphaRange" type="range" min="0" max="100" value="100"
+          class="h-1 w-[62px] accent-violet-500" />
+        <span id="bgAlphaText" class="w-[28px] text-right text-[10px] font-bold text-slate-500 tabular-nums">100%</span>
+      </div>
+    </div>
+
+    <div class="mt-1.5 text-center text-[10px] text-slate-400">
+      图片仅在浏览器本地裁切，不上传服务器 · 刷新即清除
+    </div>
+
+    <p class="mt-2 text-center text-[10px] leading-relaxed text-slate-400">
+      当前为演示版，高级功能暂未开放真实支付；所有数据仅本地处理。
+    </p>
+  </footer>
+</div>
+
+<!-- Toast -->
+<div id="toast"
+  class="pointer-events-none fixed bottom-32 left-1/2 z-50 max-w-[86vw] -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-center text-[12px] font-bold text-white opacity-0 shadow-xl transition-all duration-200">
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     常量
+     ========================================================= */
+  const WORLD_W = 380;
+  const WORLD_H = 460;
+
+  const RADII       = [15, 20, 26, 33, 41, 50, 61];   // 0 ~ 6 级
+  const MAX_LEVEL   = RADII.length - 1;
+  const MERGE_SCORE = [10, 20, 40, 80, 160, 320, 640];
+
+  const GRAVITY      = 1900;
+  const RESTITUTION  = 0.05;
+  const DANGER_TIME  = 1.0;
+  const DANGER_LINE  = 0;
+
+  const AVATAR_SRC = 256;
+  const BEST_KEY   = 'hecheng_ziji_best_v1';
+  const POOL_MAX   = 12;
+
+  /* =========================================================
+     DOM
+     ========================================================= */
+  const canvas      = document.getElementById('gameCanvas');
+  const ctx         = canvas.getContext('2d');
+  const wrap        = document.getElementById('gameWrap');
+  const overlay     = document.getElementById('overlay');
+  const scoreText   = document.getElementById('scoreText');
+  const bestText    = document.getElementById('bestText');
+  const finalScore  = document.getElementById('finalScore');
+  const finalBest   = document.getElementById('finalBest');
+  const nextCanvas  = document.getElementById('nextCanvas');
+  const nextCtx     = nextCanvas.getContext('2d');
+  const fileInput   = document.getElementById('fileInput');
+  const toastEl     = document.getElementById('toast');
+  const poolRow     = document.getElementById('poolRow');
+  const headModeBtn = document.getElementById('headModeBtn');
+  const bgInput     = document.getElementById('bgInput');
+  const bgAlphaRange = document.getElementById('bgAlphaRange');
+  const bgAlphaText  = document.getElementById('bgAlphaText');
+
+  /* =========================================================
+     工具
+     ========================================================= */
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rand  = (a, b) => a + Math.random() * (b - a);
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.opacity = '1';
+    toastEl.style.transform = 'translate(-50%, 0)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.style.opacity = '0';
+      toastEl.style.transform = 'translate(-50%, 10px)';
+    }, 1700);
+  }
+
+  /* =========================================================
+     默认抽象头像（程序生成，无侵权素材）
+     ========================================================= */
+  const PALETTES = [
+    ['#a8e8ff', '#4aa8e0'],
+    ['#b6f5cf', '#43c188'],
+    ['#ffe0a8', '#ffb14e'],
+    ['#ddc9ff', '#9b7cff'],
+    ['#ffc2dd', '#ff6fa5'],
+    ['#fff0a8', '#ffd23f'],
+    ['#ffb8f0', '#b06bff']
+  ];
+
+  function star(g, cx, cy, outer, inner, points) {
+    g.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const r = (i % 2 === 0) ? outer : inner;
+      const a = -Math.PI / 2 + i * Math.PI / points;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath();
+    g.fill();
+  }
+
+  function makeDefaultAvatar(level) {
+    const S = AVATAR_SRC;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+
+    const pal = PALETTES[level % PALETTES.length];
+    const cx = S / 2, cy = S / 2, R = S / 2 - 2;
+
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.clip();
+
+    const grad = g.createLinearGradient(0, 0, S, S);
+    grad.addColorStop(0, pal[0]);
+    grad.addColorStop(1, pal[1]);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, S, S);
+
+    g.globalAlpha = 0.20;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(cx - R * 0.42, cy - R * 0.50, R * 0.62, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+
+    g.globalAlpha = 0.14;
+    g.fillStyle = '#ffffff';
+    if (level % 2 === 0) {
+      g.beginPath();
+      g.arc(cx + R * 0.65, cy + R * 0.55, R * 0.55, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      g.beginPath();
+      g.moveTo(cx - R * 0.9, cy + R * 0.9);
+      g.lineTo(cx + R * 0.1, cy + R * 0.9);
+      g.lineTo(cx - R * 0.4, cy + R * 0.2);
+      g.closePath();
+      g.fill();
+    }
+    g.globalAlpha = 1;
+
+    const dark = 'rgba(34, 44, 70, 0.82)';
+    g.fillStyle = dark;
+    g.strokeStyle = dark;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    const ex = R * 0.34, ey = cy - R * 0.14, er = R * 0.088;
+    g.beginPath(); g.arc(cx - ex, ey, er, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + ex, ey, er, 0, Math.PI * 2); g.fill();
+
+    g.lineWidth = R * 0.078;
+    const my = cy + R * 0.26;
+
+    const mouthType = level % 4;
+    if (mouthType === 0) {
+      g.beginPath();
+      g.arc(cx, my - R * 0.14, R * 0.28, 0.16 * Math.PI, 0.84 * Math.PI);
+      g.stroke();
+    } else if (mouthType === 1) {
+      g.beginPath();
+      g.moveTo(cx - R * 0.30, my);
+      g.quadraticCurveTo(cx - R * 0.15, my + R * 0.17, cx, my);
+      g.quadraticCurveTo(cx + R * 0.15, my - R * 0.17, cx + R * 0.30, my);
+      g.stroke();
+    } else if (mouthType === 2) {
+      g.beginPath();
+      g.moveTo(cx - R * 0.20, my - R * 0.06);
+      g.lineTo(cx + R * 0.20, my - R * 0.06);
+      g.lineTo(cx, my + R * 0.20);
+      g.closePath();
+      g.fill();
+    } else {
+      g.beginPath();
+      g.moveTo(cx - R * 0.24, my);
+      g.lineTo(cx + R * 0.24, my);
+      g.stroke();
+    }
+
+    if (level === 5) {
+      g.fillStyle = 'rgba(255,255,255,0.96)';
+      const cy2 = cy - R * 0.60;
+      g.beginPath();
+      g.moveTo(cx - R * 0.42, cy2 + R * 0.26);
+      g.lineTo(cx - R * 0.42, cy2 - R * 0.05);
+      g.lineTo(cx - R * 0.18, cy2 + R * 0.13);
+      g.lineTo(cx,               cy2 - R * 0.24);
+      g.lineTo(cx + R * 0.18, cy2 + R * 0.13);
+      g.lineTo(cx + R * 0.42, cy2 - R * 0.05);
+      g.lineTo(cx + R * 0.42, cy2 + R * 0.26);
+      g.closePath();
+      g.fill();
+    }
+
+    if (level === 6) {
+      g.fillStyle = 'rgba(255,255,255,0.96)';
+      star(g, cx + R * 0.50, cy - R * 0.56, R * 0.26, R * 0.10, 5);
+      star(g, cx - R * 0.56, cy + R * 0.48, R * 0.17, R * 0.07, 5);
+    }
+
+    g.restore();
+
+    g.beginPath();
+    g.arc(cx, cy, R - 3, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(255,255,255,0.92)';
+    g.lineWidth = 6;
+    g.stroke();
+
+    return c;
+  }
+
+  /* =========================================================
+     头像缓存 + 上传头像池 + 换头模式 + 背景
+     ========================================================= */
+  const avatarCache = new Map();
+  const avatarPool  = [];
+  let headMode = false;
+
+  let bgImage = null;     // 背景图（Image 对象）
+  let bgAlpha = 1.0;      // 背景透明度 0~1
+
+  function getAvatarCanvas(level) {
+    if (headMode && avatarPool.length > 0) {
+      return avatarPool[level % avatarPool.length];
+    }
+    let c = avatarCache.get(level);
+    if (!c) {
+      c = makeDefaultAvatar(level);
+      avatarCache.set(level, c);
+    }
+    return c;
+  }
+
+  function makeCircularAvatar(img) {
+    const S = AVATAR_SRC;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+
+    const size = Math.min(img.width, img.height);
+    const sx = (img.width - size) / 2;
+    const sy = (img.height - size) / 2;
+
+    g.save();
+    g.beginPath();
+    g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2);
+    g.clip();
+    g.drawImage(img, sx, sy, size, size, 0, 0, S, S);
+    g.restore();
+
+    g.beginPath();
+    g.arc(S / 2, S / 2, S / 2 - 3, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.lineWidth = 6;
+    g.stroke();
+
+    return c;
+  }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  /* =========================================================
+     换头模式 UI
+     ========================================================= */
+  function updateHeadModeBtn() {
+    if (headMode) {
+      headModeBtn.textContent = '换头：开';
+      headModeBtn.className =
+        'w-[78px] rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 px-1 py-2 text-[11px] font-black text-white shadow-md transition active:scale-95';
+    } else {
+      headModeBtn.textContent = '换头：关';
+      headModeBtn.className =
+        'w-[78px] rounded-xl bg-white px-1 py-2 text-[11px] font-bold text-slate-500 shadow-sm ring-1 ring-slate-200/70 transition active:scale-95';
+    }
+    if (avatarPool.length === 0) {
+      headModeBtn.classList.add('opacity-50');
+    } else {
+      headModeBtn.classList.remove('opacity-50');
+    }
+  }
+
+  function renderPool() {
+    poolRow.innerHTML = '';
+    if (avatarPool.length === 0) {
+      poolRow.classList.add('hidden');
+      poolRow.classList.remove('flex');
+      return;
+    }
+    poolRow.classList.remove('hidden');
+    poolRow.classList.add('flex');
+
+    avatarPool.forEach(function (cv, idx) {
+      const btn = document.createElement('button');
+      btn.className =
+        'relative shrink-0 overflow-hidden rounded-full ring-2 ring-white shadow-sm transition active:scale-95';
+      btn.style.width = '36px';
+      btn.style.height = '36px';
+
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      c.style.width = '36px';
+      c.style.height = '36px';
+      c.style.display = 'block';
+      c.getContext('2d').drawImage(cv, 0, 0, 64, 64);
+      btn.appendChild(c);
+
+      btn.addEventListener('click', function () {
+        avatarPool.splice(idx, 1);
+        renderPool();
+        if (avatarPool.length === 0 && headMode) {
+          headMode = false;
+        }
+        updateHeadModeBtn();
+        drawNext();
+        render();
+        showToast('已删除这张头像');
+      });
+
+      poolRow.appendChild(btn);
+    });
+  }
+
+  function setHeadMode(on, silent) {
+    if (on && avatarPool.length === 0) {
+      showToast('先上传至少 1 张照片哦');
+      return;
+    }
+    headMode = on;
+    updateHeadModeBtn();
+    drawNext();
+    render();
+    if (!silent) {
+      showToast(on
+        ? '换头模式：开 · 所有等级都使用你的头像'
+        : '换头模式：关 · 恢复系统默认头像');
+    }
+  }
+
+  /* =========================================================
+     游戏状态
+     ========================================================= */
+  let balls      = [];
+  let particles  = [];
+  let score      = 0;
+  let best       = 0;
+  let gameOver   = false;
+  let hoverActive = true;
+  let hoverLevel  = 0;
+  let nextLevel   = 0;
+  let hoverX      = WORLD_W / 2;
+  let dropCooldown = 0;
+  let uid = 0;
+  let viewScale = 1;
+
+  try {
+    best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+  } catch (e) { best = 0; }
+
+  function randSpawnLevel() {
+    const r = Math.random();
+    if (r < 0.56) return 0;
+    if (r < 0.86) return 1;
+    return 2;
+  }
+
+  /* =========================================================
+     尺寸 / 渲染比例
+     ========================================================= */
+  function resize() {
+    const availW = wrap.clientWidth;
+    const availH = wrap.clientHeight;
+    if (availW <= 0 || availH <= 0) return;
+
+    const scale = Math.min(availW / WORLD_W, availH / WORLD_H);
+    viewScale = scale;
+
+    const cssW = WORLD_W * scale;
+    const cssH = WORLD_H * scale;
+    const dpr  = Math.min(window.devicePixelRatio || 1, 3);
+
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width  = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    render();
+  }
+
+  /* =========================================================
+     输入
+     ========================================================= */
+  let pointerActive = false;
+
+  function worldXFromClient(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return WORLD_W / 2;
+    return ((clientX - rect.left) / rect.width) * WORLD_W;
+  }
+
+  function setHoverX(clientX) {
+    hoverX = worldXFromClient(clientX);
+  }
+
+  function dropBall() {
+    if (gameOver || !hoverActive) return;
+
+    const r = RADII[hoverLevel];
+    const x = clamp(hoverX, r + 1, WORLD_W - r - 1);
+
+    balls.push({
+      id: uid++,
+      x: x,
+      y: r + 8,
+      vx: 0,
+      vy: 0,
+      r: r,
+      level: hoverLevel,
+      age: 0,
+      dangerT: 0,
+      pop: 0.6
+    });
+
+    hoverActive = false;
+    dropCooldown = 0.45;
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    pointerActive = true;
+    setHoverX(e.clientX);
+  }, { passive: false });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (pointerActive || e.pointerType === 'mouse') {
+      e.preventDefault();
+      setHoverX(e.clientX);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('pointerup', function (e) {
+    e.preventDefault();
+    pointerActive = false;
+    setHoverX(e.clientX);
+    dropBall();
+  }, { passive: false });
+
+  canvas.addEventListener('pointercancel', function () {
+    pointerActive = false;
+  });
+
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* =========================================================
+     物理
+     ========================================================= */
+  function stepPhysics(h) {
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      b.vy += GRAVITY * h;
+      b.vx *= 0.999;
+      b.vy *= 0.999;
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+    }
+
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      if (b.x - b.r < 0) {
+        b.x = b.r;
+        if (b.vx < 0) b.vx = -b.vx * 0.15;
+      } else if (b.x + b.r > WORLD_W) {
+        b.x = WORLD_W - b.r;
+        if (b.vx > 0) b.vx = -b.vx * 0.15;
+      }
+      if (b.y + b.r > WORLD_H) {
+        b.y = WORLD_H - b.r;
+        if (b.vy > 0) b.vy = -b.vy * 0.12;
+        b.vx *= 0.88;
+        if (Math.abs(b.vy) < 26) b.vy = 0;
+      }
+    }
+
+    for (let iter = 0; iter < 3; iter++) {
+      for (let i = 0; i < balls.length; i++) {
+        const a = balls[i];
+        for (let j = i + 1; j < balls.length; j++) {
+          const b = balls[j];
+
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          const rr = a.r + b.r;
+          let d2 = dx * dx + dy * dy;
+          if (d2 >= rr * rr) continue;
+
+          let d = Math.sqrt(d2);
+          if (d < 0.0001) { dx = 1; dy = 0; d = 1; }
+
+          const nx = dx / d;
+          const ny = dy / d;
+          const overlap = rr - d;
+
+          const ma = a.r * a.r;
+          const mb = b.r * b.r;
+          const total = ma + mb;
+          const pa = mb / total;
+          const pb = ma / total;
+
+          a.x -= nx * overlap * pa * 0.8;
+          a.y -= ny * overlap * pa * 0.8;
+          b.x += nx * overlap * pb * 0.8;
+          b.y += ny * overlap * pb * 0.8;
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn < 0) {
+            const imp = -(1 + RESTITUTION) * vn / (1 / ma + 1 / mb);
+            a.vx -= (imp / ma) * nx;
+            a.vy -= (imp / ma) * ny;
+            b.vx += (imp / mb) * nx;
+            b.vy += (imp / mb) * ny;
+          }
+        }
+      }
+    }
+  }
+
+  /* =========================================================
+     合并逻辑
+     ========================================================= */
+  const PARTICLE_COLORS = ['#7dd3fc', '#a78bfa', '#f472b6', '#fbbf24', '#34d399', '#f97316'];
+
+  function spawnParticles(x, y, level) {
+    const color = PARTICLE_COLORS[level % PARTICLE_COLORS.length];
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(70, 220);
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 70,
+        life: rand(0.35, 0.75),
+        maxLife: 0.75,
+        r: rand(2, 5),
+        color: color
+      });
+    }
+  }
+
+  function resolveMerges() {
+    if (balls.length < 3) return;
+
+    const removed = new Set();
+    const created = [];
+
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i];
+      if (removed.has(a)) continue;
+      if (a.level >= MAX_LEVEL) continue;
+
+      const same = [];
+      for (let j = 0; j < balls.length; j++) {
+        if (j === i) continue;
+        const b = balls[j];
+        if (removed.has(b)) continue;
+        if (b.level !== a.level) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const lim = a.r + b.r + 3;
+        if (dx * dx + dy * dy <= lim * lim) same.push(b);
+      }
+
+      if (same.length >= 2) {
+        same.sort(function (p, q) {
+          const d1 = (p.x - a.x) ** 2 + (p.y - a.y) ** 2;
+          const d2 = (q.x - a.x) ** 2 + (q.y - a.y) ** 2;
+          return d1 - d2;
+        });
+
+        const b1 = same[0];
+        const b2 = same[1];
+        const trio = [a, b1, b2];
+
+        removed.add(a);
+        removed.add(b1);
+        removed.add(b2);
+
+        const cx = (a.x + b1.x + b2.x) / 3;
+        const cy = (a.y + b1.y + b2.y) / 3;
+
+        const newLevel = a.level + 1;
+        const nr = RADII[newLevel];
+
+        const nb = {
+          id: uid++,
+          x: clamp(cx, nr, WORLD_W - nr),
+          y: clamp(cy, nr, WORLD_H - nr),
+          vx: (a.vx + b1.vx + b2.vx) / 3 * 0.45,
+          vy: (a.vy + b1.vy + b2.vy) / 3 * 0.45 - 90,
+          r: nr,
+          level: newLevel,
+          age: 0,
+          dangerT: 0,
+          pop: 1
+        };
+        created.push(nb);
+
+        score += MERGE_SCORE[a.level] || 100;
+        spawnParticles(cx, cy, newLevel);
+
+        if (trio.length === 3) {
+          // 节奏保留
+        }
+      }
+    }
+
+    if (removed.size > 0) {
+      balls = balls.filter(function (b) { return !removed.has(b); });
+      for (let i = 0; i < created.length; i++) balls.push(created[i]);
+      updateHUD();
+    }
+  }
+
+  /* =========================================================
+     更新
+     ========================================================= */
+  function update(dt) {
+    if (gameOver) return;
+
+    if (dropCooldown > 0) {
+      dropCooldown -= dt;
+      if (dropCooldown <= 0) {
+        dropCooldown = 0;
+        hoverLevel = nextLevel;
+        nextLevel = randSpawnLevel();
+        hoverActive = true;
+        drawNext();
+      }
+    }
+
+    const sub = 2;
+    const h = dt / sub;
+    for (let s = 0; s < sub; s++) stepPhysics(h);
+
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      b.age += dt;
+      if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 5);
+
+      const speed = Math.hypot(b.vx, b.vy);
+      if (b.y - b.r < DANGER_LINE && speed < 55 && b.age > 0.7) {
+        b.dangerT += dt;
+        if (b.dangerT > DANGER_TIME) {
+          endGame();
+          return;
+        }
+      } else if (b.dangerT > 0) {
+        b.dangerT = Math.max(0, b.dangerT - dt * 2.5);
+      }
+    }
+
+    resolveMerges();
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy += 620 * dt;
+      p.vx *= 0.985;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  /* =========================================================
+     渲染
+     ========================================================= */
+  function drawBackgroundImage() {
+    if (!bgImage || bgAlpha <= 0) return;
+
+    ctx.save();
+    ctx.globalAlpha = bgAlpha;
+
+    const imgW = bgImage.width || 1;
+    const imgH = bgImage.height || 1;
+    const scale = Math.max(WORLD_W / imgW, WORLD_H / imgH);
+    const dw = imgW * scale;
+    const dh = imgH * scale;
+    const dx = (WORLD_W - dw) / 2;
+    const dy = (WORLD_H - dh) / 2;
+
+    ctx.drawImage(bgImage, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
+  function drawBall(b) {
+    const img = getAvatarCanvas(b.level);
+    const popScale = 1 + b.pop * 0.20;
+    const r = b.r * popScale;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(70, 90, 150, 0.28)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(img, b.x - r, b.y - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r - 1.2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  }
+
+  function drawHoverBall() {
+    if (!hoverActive) return;
+
+    const r = RADII[hoverLevel];
+    const x = clamp(hoverX, r + 1, WORLD_W - r - 1);
+    const y = r + 8;
+
+    ctx.save();
+    ctx.setLineDash([5, 8]);
+    ctx.strokeStyle = 'rgba(120, 145, 200, 0.35)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y + r + 4);
+    ctx.lineTo(x, WORLD_H - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = 0.94;
+
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    const img = getAvatarCanvas(hoverLevel);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(x, y, r - 1.2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+    // 1. 渐变底
+    const bg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bg.addColorStop(0, '#f1f8ff');
+    bg.addColorStop(0.55, '#f7f1ff');
+    bg.addColorStop(1, '#fff2f8');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. 用户背景图（可调透明度，垫在网格之下）
+    drawBackgroundImage();
+
+    // 3. 网格
+    ctx.save();
+    ctx.strokeStyle = 'rgba(140, 165, 210, 0.10)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= WORLD_W; x += 38) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, WORLD_H);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= WORLD_H; y += 38) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 4. 地面
+    ctx.save();
+    const ground = ctx.createLinearGradient(0, WORLD_H - 46, 0, WORLD_H);
+    ground.addColorStop(0, 'rgba(160, 180, 230, 0)');
+    ground.addColorStop(1, 'rgba(160, 180, 230, 0.22)');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, WORLD_H - 46, WORLD_W, 46);
+    ctx.restore();
+
+    // 5. 顶部危险区
+    ctx.save();
+    const danger = ctx.createLinearGradient(0, 0, 0, 46);
+    danger.addColorStop(0, 'rgba(255, 120, 140, 0.16)');
+    danger.addColorStop(1, 'rgba(255, 120, 140, 0)');
+    ctx.fillStyle = danger;
+    ctx.fillRect(0, 0, WORLD_W, 46);
+    ctx.restore();
+
+    // 6. 球
+    for (let i = 0; i < balls.length; i++) drawBall(balls[i]);
+
+    // 7. 粒子
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const alpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * alpha + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 8. 悬停球
+    if (!gameOver) drawHoverBall();
+  }
+
+  /* =========================================================
+     HUD
+     ========================================================= */
+  function updateHUD() {
+    scoreText.textContent = String(score);
+    bestText.textContent = String(best);
+  }
+
+  function drawNext() {
+    const w = nextCanvas.width;
+    const h = nextCanvas.height;
+    nextCtx.clearRect(0, 0, w, h);
+    const img = getAvatarCanvas(nextLevel);
+    nextCtx.save();
+    nextCtx.beginPath();
+    nextCtx.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2);
+    nextCtx.clip();
+    nextCtx.drawImage(img, 0, 0, w, h);
+    nextCtx.restore();
+  }
+
+  /* =========================================================
+     结束 / 重开
+     ========================================================= */
+  function endGame() {
+    gameOver = true;
+    hoverActive = false;
+    pointerActive = false;
+
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+    }
+
+    updateHUD();
+
+    finalScore.textContent = String(score);
+    finalBest.textContent = String(best);
+    overlay.style.display = 'flex';
+  }
+
+  function hideOverlay() {
+    overlay.style.display = 'none';
+  }
+
+  function resetGame() {
+    balls = [];
+    particles = [];
+    score = 0;
+    gameOver = false;
+    uid = 0;
+    dropCooldown = 0;
+    hoverX = WORLD_W / 2;
+    hoverLevel = randSpawnLevel();
+    nextLevel = randSpawnLevel();
+    hoverActive = true;
+    hideOverlay();
+    updateHUD();
+    drawNext();
+    render();
+  }
+
+  /* =========================================================
+     主循环
+     ========================================================= */
+  let lastTime = 0;
+
+  function loop(t) {
+    requestAnimationFrame(loop);
+
+    if (!lastTime) lastTime = t;
+    let dt = (t - lastTime) / 1000;
+    lastTime = t;
+
+    if (dt > 0.05) dt = 0.05;
+    if (dt < 0) dt = 0;
+
+    update(dt);
+    render();
+  }
+
+  /* =========================================================
+     按钮 / 交互绑定
+     ========================================================= */
+  document.getElementById('restartBtn').addEventListener('click', resetGame);
+  document.getElementById('restartBtnTop').addEventListener('click', resetGame);
+
+  document.querySelectorAll('.lockBtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      showToast('🔒 ' + btn.dataset.name + ' · 即将上线');
+    });
+  });
+
+  headModeBtn.addEventListener('click', function () {
+    setHeadMode(!headMode);
+  });
+
+  // 上传头像（可多选）
+  fileInput.addEventListener('change', async function (e) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    let added = 0;
+
+    for (let i = 0; i < files.length; i++) {
+      if (avatarPool.length >= POOL_MAX) {
+        showToast('最多上传 ' + POOL_MAX + ' 张头像');
+        break;
+      }
+      const f = files[i];
+      if (!f.type || !f.type.startsWith('image/')) continue;
+
+      let url = null;
+      try {
+        url = URL.createObjectURL(f);
+        const img = await loadImage(url);
+        avatarPool.push(makeCircularAvatar(img));
+        added++;
+      } catch (err) {
+        // 单张失败忽略
+      } finally {
+        if (url) {
+          try { URL.revokeObjectURL(url); } catch (err) {}
+        }
+      }
+    }
+
+    e.target.value = '';
+
+    if (added > 0) {
+      renderPool();
+
+      if (!headMode) headMode = true;
+      updateHeadModeBtn();
+      drawNext();
+      render();
+
+      if (avatarPool.length < 7) {
+        showToast('已添加 ' + added + ' 张，建议上传 7 张以上让每个等级不同');
+      } else {
+        showToast('已添加 ' + added + ' 张 · 换头模式已开启');
+      }
+    } else {
+      showToast('图片读取失败，换一张试试？');
+    }
+  });
+
+  // 清除全部上传（头像池 + 背景 + 透明度）
+  document.getElementById('clearUploads').addEventListener('click', function () {
+    avatarPool.length = 0;
+    headMode = false;
+    bgImage = null;
+    bgAlpha = 1;
+    bgAlphaRange.value = '100';
+    bgAlphaText.textContent = '100%';
+
+    updateHeadModeBtn();
+    renderPool();
+    drawNext();
+    render();
+    showToast('已清空上传头像与背景，恢复系统默认');
+  });
+
+  // 上传背景图
+  bgInput.addEventListener('change', async function (e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+
+    if (!f.type || !f.type.startsWith('image/')) {
+      showToast('请选择图片文件');
+      e.target.value = '';
+      return;
+    }
+
+    let url = null;
+    try {
+      url = URL.createObjectURL(f);
+      const img = await loadImage(url);
+      bgImage = img;
+      showToast('背景已更新（仅本地处理，刷新即清除）');
+    } catch (err) {
+      showToast('背景读取失败，换一张试试？');
+    } finally {
+      if (url) {
+        try { URL.revokeObjectURL(url); } catch (err) {}
+      }
+    }
+
+    e.target.value = '';
+    render();
+  });
+
+  // 背景透明度滑块
+  bgAlphaRange.addEventListener('input', function () {
+    bgAlpha = parseInt(bgAlphaRange.value, 10) / 100;
+    bgAlphaText.textContent = bgAlphaRange.value + '%';
+    render();
+  });
+
+  /* =========================================================
+     尺寸监听
+     ========================================================= */
+  let resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 80);
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', function () {
+    setTimeout(resize, 220);
+  });
+
+  /* =========================================================
+     启动
+     ========================================================= */
+  function boot() {
+    resize();
+    resetGame();
+    updateHeadModeBtn();
+    renderPool();
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(boot, 0);
+  } else {
+    document.addEventListener('DOMContentLoaded', boot);
+  }
+
+})();
+</script>
+</body>
+</html>
